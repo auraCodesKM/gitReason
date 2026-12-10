@@ -4,116 +4,140 @@
 
 # GitReason
 
-**Maps any GitHub repository into an architecture explanation and an interactive dependency graph, with every node
-checked against the real file tree.**
+**Paste a GitHub repository. Get its architecture explained, drawn and simulated,<br>with every node checked against the real file tree.**
 
-[![live: git-reason.vercel.app](https://img.shields.io/badge/live-git--reason.vercel.app-000000?logo=vercel&logoColor=white)](https://git-reason.vercel.app)
-[![tests: node --test](https://img.shields.io/badge/tests-node%20----test-339933?logo=nodedotjs&logoColor=white)](server/test)
+![Node.js 22](https://img.shields.io/badge/Node.js-22-339933?style=flat-square&logo=nodedotjs&logoColor=white) ![Express 4](https://img.shields.io/badge/Express-4-000000?style=flat-square&logo=express&logoColor=white) ![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white) ![Mongoose 9](https://img.shields.io/badge/Mongoose-9-880000?style=flat-square&logo=mongoose&logoColor=white) ![React 18](https://img.shields.io/badge/React-18-20232A?style=flat-square&logo=react&logoColor=61DAFB) ![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white) ![D3 force graph](https://img.shields.io/badge/D3-force%20graph-F9A03C?style=flat-square&logo=d3&logoColor=white) ![Mermaid 11](https://img.shields.io/badge/Mermaid-11-FF3670?style=flat-square&logo=mermaid&logoColor=white) ![Gemini API](https://img.shields.io/badge/Gemini-API-8E75B2?style=flat-square&logo=googlegemini&logoColor=white) ![Vercel live](https://img.shields.io/badge/Vercel-live-000000?style=flat-square&logo=vercel&logoColor=white)
 
-![Gemini: API](https://img.shields.io/badge/Gemini-API-8E75B2?logo=googlegemini&logoColor=white)
-![Node.js: 22](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
-![Express: 4](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
-![MongoDB: Mongoose](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
-![React: 18](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
-![Vite: 8](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
-![D3: force graph](https://img.shields.io/badge/D3-force%20graph-F9A03C?logo=d3&logoColor=white)
+<a href="https://git-reason.vercel.app/demo.mp4">
+  <img src="docs/images/demo.webp" alt="GitReason demo: paste a repository, watch the analysis, explore the system design and graph" width="900">
+</a>
+
+**[Try it live](https://git-reason.vercel.app)** &nbsp;·&nbsp; [Watch in HD with sound](https://git-reason.vercel.app/demo.mp4) &nbsp;·&nbsp; [Run it locally](#quickstart) &nbsp;·&nbsp; [API](#api)
 
 </div>
 
-GitReason reads a repository's file tree and README, asks Gemini for an architecture explanation and a graph, validates
-the graph against the actual file paths, and renders it as an explorable map with source previews. Live at
-[git-reason.vercel.app](https://git-reason.vercel.app).
+## Why
 
-▶ [Watch the 44-second demo](https://git-reason.vercel.app/demo.mp4)
+Joining an unfamiliar codebase means hours of clicking through folders. An AI summary helps, but a diagram is only useful
+if every box in it points at something real. GitReason asks the model for the map, then **checks the map against the
+repository** before showing it.
 
-## The problem
+## Features
 
-Opening an unfamiliar repository means hours of clicking through folders to build a mental model. LLM summaries help,
-but a diagram is only useful if every box in it points at something real.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## What it does
+### Live system design
 
-- **Fetches the real repository.** GitHub tree and README for public repos without sign-in, private repos through GitHub
-  OAuth.
-- **Filters noise.** Drops dependency folders, build output, lockfiles and binaries before anything reaches the model.
-- **Explains the architecture.** A plain-English summary of how the repository is organised.
-- **Generates a graph and checks it.** Gemini returns the graph as JSON. Every node path is checked against the real
-  tree; if anything is invalid, the list of problems goes back to Gemini for a corrected answer (up to 3 attempts), and
-  anything still invalid is pruned before rendering.
-- **Streams progress.** Each phase (access check, tree, README, explanation, graph, save) arrives over Server-Sent Events.
-- **Lets you explore.** Layered architecture view (Mermaid) and an interactive force graph (D3): search, pan/zoom, local
-  graph, filtering, blast-radius exploration, and syntax-highlighted source for any node.
-- **Simulates the system design.** The HLD tab turns the repository into a live [Breakscale](https://github.com/workersio/breakscale)
-  (MIT) design: drag parts in, crash or scale them, and find the load where it breaks. Capacities are simulator defaults.
-- **Remembers analyses.** Signed-in users can reopen, rename, annotate and delete analyses. Re-analysing an unchanged
-  repository (same git tree SHA) reuses the saved result instead of calling the model again.
-- **Attaches documents.** Upload design notes or diagrams (PDF, PNG, JPG, Markdown, text) to a saved analysis.
+The **HLD** tab turns the repository into a running design. Raise the traffic, crash a part, find where it breaks.
 
-## How it works
+<img src="docs/images/system-design.webp" alt="System design tab simulating an AI backend under load">
 
-```text
-GitHub repository
-       │
-       ▼
-  Fetch metadata,
-  tree + README
-       │
-       ▼
-   Filter noise
-       │
-       ▼
-  LLM explanation
-       │
-       ▼
-  Graph generation
-       │
-       ▼
- Validate against
-   real file paths
-       │
-       ▼
- Architecture + Graph
- + source inspection
-       │
-       ▼
- Persist for signed-in users
-```
+</td>
+<td width="50%" valign="top">
 
-The server is split into feature modules (`auth`, `users`, `analyses`, `uploads`), each with routes → controllers →
-services → Mongoose models, so route handlers hold no query code. External calls live in `integrations/github.js` and
-`integrations/gemini.js`.
+### Verified dependency graph
+
+Click a node for its source, dependencies and blast radius. Every node is a real file or folder.
+
+<img src="docs/images/graph.webp" alt="Dependency graph with the RAG Engine node selected">
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Plain-English architecture
+
+What the project does, its layers and how they connect, next to a diagram and the file tree.
+
+<img src="docs/images/explanation.webp" alt="Architecture tab explaining the GitReason repository">
+
+</td>
+<td width="50%" valign="top">
+
+### A dashboard that remembers
+
+Saved analyses, GitHub activity and language breakdown for every repository you have analysed.
+
+<img src="docs/images/dashboard.webp" alt="Dashboard with saved analyses and GitHub activity">
+
+</td>
+</tr>
+</table>
+
+Also:
+
+- **Public and private repositories.** Public ones need no sign-in; private ones use GitHub OAuth.
+- **Live progress.** Every step streams to the browser over Server-Sent Events.
+- **AI systems understood.** Agents, models, vector stores, rerankers and tools get their own component types.
+- **Knowledge tab.** Attach design docs and diagrams (PDF, PNG, JPG, Markdown, text) to an analysis.
+- **Your own Gemini key.** Validated when you save it, stored encrypted, never sent back to the browser.
+- **No repeat work.** If the repository has not changed, the saved analysis is returned without calling the model.
+
+## Architecture
+
+![Isometric architecture diagram: the browser calls one Vercel project holding the React build and a five-layer Express server, which talks to GitHub, Gemini and MongoDB Atlas](docs/images/architecture.webp)
+
+Dependencies point one way: routes → middleware → controllers → services → models, one folder per feature (`auth`,
+`users`, `analyses`, `uploads`). Services know nothing about HTTP. Outbound calls live only in `integrations/`.
+
+**The part that matters is step 4.** Language models invent file names. GitReason validates every node against the real
+tree, sends the list of mistakes back for correction (up to 3 attempts), and prunes anything still wrong.
+
+## Numbers
+
+Measured on the live site, 10 December 2026, from India. Server functions run in Washington, D.C.
+
+| Full analysis | Files read | Graph | Time |
+|---|--:|--:|--:|
+| [`tiangolo/typer`](https://github.com/tiangolo/typer) | 917 | 8 nodes | **10.4 s** |
+| [`pallets/flask`](https://github.com/pallets/flask) | 278 | 13 nodes | **11.6 s** |
+| [`sindresorhus/ky`](https://github.com/sindresorhus/ky) | 125 | 17 nodes | **13.3 s** |
+| [`expressjs/express`](https://github.com/expressjs/express) | 284 | 9 nodes | **15.1 s** |
+| [`auraCodesKM/gitReason`](https://github.com/auraCodesKM/gitReason) | 240 | 19 nodes | **18.5 s** |
+
+<sub>One run each, so expect variation; almost all of the time is Gemini. "Files read" counts file-tree entries after noise filtering.</sub>
+
+| | Result |
+|---|---|
+| Graph nodes pointing at a missing file | **0 of 66** across those five repositories (enforced by validation) |
+| Page load (Lighthouse, desktop) | **91** performance · **96** accessibility · **100** best practices |
+| First / largest contentful paint | **0.9 s** / **1.3 s** |
+| Landing page, time to response | **141 ms** median of 10 |
+| API, time to response | **391 ms** median of 10; about 5 s for the first call after idle |
+| Automated tests | **53 / 53** passing in 3.5 s |
+| Postman suite | **34 / 34** assertions over 25 requests |
+| Surface | **21** endpoints · **4** collections · **3** server dependencies |
 
 ## Security
 
-- GitHub OAuth (Authorization Code flow) with opaque `HttpOnly` session cookies; the session id stored in MongoDB is the
-  SHA-256 of the cookie value.
-- GitHub tokens and users' own Gemini keys are encrypted at rest with AES-256-GCM and never sent to the client or logged.
-- Signed-in users analyse with their own Gemini key (validated before it is saved); anonymous runs use the server key.
-- Owner-only routes return 404 for other users' records, 400 for malformed ids, 401 without a session.
-- Uploads: 4 MB max, 20 per analysis, and the bytes must match the extension (PDF/PNG/JPEG signatures, UTF-8 without NUL
-  bytes for text). Files are never served statically, and download as attachments with `nosniff`.
+- **Sign-in:** GitHub OAuth with opaque `HttpOnly` session cookies. MongoDB stores only the SHA-256 of the cookie value.
+- **Secrets:** GitHub tokens and Gemini keys are encrypted at rest with AES-256-GCM, and never logged.
+- **Ownership:** every query filters by owner, so another user's record returns 404, not 403.
+- **Uploads:** 4 MB, 20 per analysis, and the bytes must match the extension. Served as attachments with `nosniff`.
+- **Privacy:** Gemini sees the filtered file tree, the start of the README and dependency names. **Never source code.**
 
 ## Tech stack
 
 | Layer | Used |
 |---|---|
-| Client | React 18, React Router, Vite, Mermaid, D3 (force, zoom, drag), Shiki, `markdown-to-jsx` |
-| Server | Node.js 22, Express, Server-Sent Events, Multer |
-| AI | Gemini API (`generateContent`); model set by `GEMINI_MODEL` |
-| Data | MongoDB (local or Atlas) through Mongoose |
-| Hosting | Vercel (client and server), MongoDB Atlas |
+| Client | React 18, React Router 7, Vite 8, D3 (force, zoom, drag), Mermaid, Shiki, [Breakscale](https://github.com/workersio/breakscale) (MIT) |
+| Server | Node.js 22, Express 4, Mongoose 9, Multer 2, Server-Sent Events |
+| Data | MongoDB Atlas |
+| AI | Google Gemini (`generateContent`); model set by `GEMINI_MODEL` |
+| Hosting | Vercel: static build plus one serverless function |
 
 ## Tests
 
 ```bash
-cd server
-npm test        # 53 tests, all passing (run 2026-12-10)
+cd server && npm test        # 53 tests, no .env needed
 ```
 
-The suite starts a throwaway MongoDB (`mongodb-memory-server`). GitHub and Gemini are
-stubbed; Express, middleware, Multer, Mongoose and MongoDB are real. It covers the graph validator and repair, encryption,
-session cookies, env checks, upload validation and the HTTP API, including ownership checks. `npm run test:atlas` runs
-the same suite against a real cluster, using only a separate `gitreason_test` database.
+A throwaway MongoDB starts in memory. GitHub and Gemini are stubbed; Express, Multer, Mongoose and MongoDB are real.
+`npm run test:atlas` runs the same suite on a real cluster, in a separate `gitreason_test` database. The
+[Postman collection](docs/postman/GitReason.postman_collection.json) tests a running server.
 
 ## Quickstart
 
