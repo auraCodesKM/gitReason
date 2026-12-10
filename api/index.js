@@ -13,7 +13,9 @@ export default async function handler(req, res) {
     const missing = missingRequiredEnv();
     if (missing.length) throw new Error(`Missing environment variables: ${missing.join(", ")}`);
     connecting ??= connectMongo();
-    await connecting;
+    const connection = await connecting;
+    // An idle function is frozen, and its connection can go stale. A ping makes the driver reconnect.
+    if (connection.readyState !== 1) await connection.db.command({ ping: 1 });
   } catch (err) {
     connecting = undefined; // try again on the next request
     console.error("Backend could not start:", redactMongoError(err));

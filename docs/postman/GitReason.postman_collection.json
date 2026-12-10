@@ -1,0 +1,681 @@
+{
+  "info": {
+    "name": "GitReason API",
+    "description": "Functional tests for the GitReason REST API. Set baseUrl, and for the signed-in tests set session (your gr_session cookie) and otherSession (another account).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "session",
+      "value": ""
+    },
+    {
+      "key": "otherSession",
+      "value": ""
+    },
+    {
+      "key": "analysisId",
+      "value": ""
+    },
+    {
+      "key": "uploadId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health and public routes",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Database is connected\", () => pm.expect(pm.response.json().database === \"ok\").to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "Session (signed out)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Not authenticated\", () => pm.expect(pm.response.json().authenticated === false).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/session"
+          }
+        },
+        {
+          "name": "Check a valid repository",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Repository is ready\", () => pm.expect(pm.response.json().status === \"ready\").to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/repo/check?url=expressjs/express"
+          }
+        },
+        {
+          "name": "Check an invalid repository",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Rejected as invalid\", () => pm.expect(pm.response.json().status).to.eql(\"invalid\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/repo/check?url=not-a-repo"
+          }
+        },
+        {
+          "name": "Unknown API route",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/does-not-exist"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication",
+      "item": [
+        {
+          "name": "History without signing in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Clear message\", () => pm.expect(pm.response.json().message === \"Not signed in.\").to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/user/history"
+          }
+        },
+        {
+          "name": "History with a forged cookie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{forged}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history"
+          }
+        },
+        {
+          "name": "History when signed in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"List returned\", () => pm.expect(Array.isArray(pm.response.json().history)).to.be.true);",
+                  "pm.collectionVariables.set(\"analysisId\", pm.response.json().history.slice(-1)[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history?page=1&limit=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Analyses (CRUD)",
+      "item": [
+        {
+          "name": "Read one analysis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Graph has nodes\", () => pm.expect(pm.response.json().analysis.graph.nodes.length > 0).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}"
+          }
+        },
+        {
+          "name": "Update the title",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Title saved\", () => pm.expect(pm.response.json().analysis.title === \"Renamed in Postman\").to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Renamed in Postman\"}"
+            }
+          }
+        },
+        {
+          "name": "Update a forbidden field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"user\":\"someone-else\"}"
+            }
+          }
+        },
+        {
+          "name": "Malformed JSON body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": "
+            }
+          }
+        },
+        {
+          "name": "Malformed id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/abc"
+          }
+        },
+        {
+          "name": "Read another user's analysis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{otherSession}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}"
+          }
+        },
+        {
+          "name": "Pagination out of range",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history?limit=999"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Document uploads",
+      "item": [
+        {
+          "name": "Upload a Markdown file",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"uploadId\", pm.response.json().upload.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}/uploads",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "sample-notes.md"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload a blocked file type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 415\", () => pm.response.to.have.status(415));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}/uploads",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "blocked.exe"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List documents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"One document listed\", () => pm.expect(pm.response.json().uploads.length === 1).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}/uploads"
+          }
+        },
+        {
+          "name": "Download the document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Sent as attachment\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\").startsWith(\"attachment\")).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/uploads/{{uploadId}}"
+          }
+        },
+        {
+          "name": "Download another user's document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{otherSession}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/uploads/{{uploadId}}"
+          }
+        },
+        {
+          "name": "Delete the document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/uploads/{{uploadId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Delete and sign out",
+      "item": [
+        {
+          "name": "Delete the analysis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}"
+          }
+        },
+        {
+          "name": "Read the deleted analysis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history/{{analysisId}}"
+          }
+        },
+        {
+          "name": "Sign out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "History after signing out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "gr_session={{session}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/user/history"
+          }
+        }
+      ]
+    }
+  ]
+}
