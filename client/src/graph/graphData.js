@@ -10,7 +10,7 @@ export const PALETTE = [
 export const UPSTREAM_COLOR = PALETTE[1].stroke;
 export const DOWNSTREAM_COLOR = PALETTE[2].stroke;
 
-const ROLE_BASE_RADIUS = { entry: 5.5, service: 4.5, store: 4.5, default: 3.5 };
+const ROLE_BASE_RADIUS = { entry: 5.5, service: 4.5, store: 4.5, ai: 5, default: 3.5 };
 
 export function buildGraphModel(graph) {
   const nodes = (graph.nodes || [])
@@ -21,7 +21,7 @@ export function buildGraphModel(graph) {
       detail: n.detail || "",
       path: n.path,
       kind: n.kind === "dir" ? "dir" : "file",
-      role: ["entry", "service", "store"].includes(n.role) ? n.role : "default",
+      role: ["entry", "service", "store", "ai"].includes(n.role) ? n.role : "default",
       group: n.group || null,
     }));
 

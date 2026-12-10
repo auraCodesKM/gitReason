@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { HLD_KINDS, MAX_HLD_EDGES, MAX_HLD_NODES } from "./analysis.hld.js";
 
 const { Schema } = mongoose;
 
@@ -36,7 +37,7 @@ const nodeSchema = new Schema(
     path: { type: String, required: true },
     group: { type: String, default: null },
     kind: { type: String, enum: ["file", "dir"], default: "file" },
-    role: { type: String, enum: ["entry", "service", "store", "default"], default: "default" },
+    role: { type: String, enum: ["entry", "service", "store", "ai", "default"], default: "default" },
   },
   sub
 );
@@ -54,6 +55,30 @@ const graphSchema = new Schema(
       validate: { validator: (v) => v.length > 0 && v.length <= MAX_GRAPH_NODES, message: `graph must have 1-${MAX_GRAPH_NODES} nodes` },
     },
     edges: { type: [edgeSchema], validate: maxItems(MAX_GRAPH_EDGES, "graph.edges") },
+  },
+  sub
+);
+
+// High-level design for the simulator tab (see analysis.hld.js).
+const hldSchema = new Schema(
+  {
+    source: { type: String, enum: ["model", "graph"], required: true },
+    nodes: {
+      type: [
+        new Schema(
+          {
+            id: { type: String, required: true },
+            kind: { type: String, enum: HLD_KINDS, required: true },
+            label: String,
+            path: { type: String, default: null },
+            why: String,
+          },
+          sub
+        ),
+      ],
+      validate: maxItems(MAX_HLD_NODES, "hld.nodes"),
+    },
+    edges: { type: [edgeSchema], validate: maxItems(MAX_HLD_EDGES, "hld.edges") },
   },
   sub
 );
@@ -76,6 +101,7 @@ const analysisSchema = new Schema(
     explanation: { type: String, maxlength: 20000 },
     fileTree: { type: [treeEntrySchema], validate: maxItems(MAX_TREE_ENTRIES, "fileTree") },
     graph: { type: graphSchema, required: true },
+    hld: hldSchema,
   },
   { timestamps: true }
 );

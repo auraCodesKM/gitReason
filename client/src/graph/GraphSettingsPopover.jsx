@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const ROLE_LABEL = { entry: "Entry", service: "Service", store: "Store", default: "Other" };
+const ROLE_LABEL = { entry: "Entry", service: "Service", store: "Store", ai: "AI", default: "Other" };
 
 function togglePill(active, all, value) {
   const current = active || new Set(all);

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useEffect } from "react";
 
-const ROLE_LABEL = { entry: "Entry", service: "Service", store: "Store", default: "Component" };
+const ROLE_LABEL = { entry: "Entry", service: "Service", store: "Store", ai: "AI", default: "Component" };
 
 function score(query, node) {
   const q = query.toLowerCase();

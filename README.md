@@ -41,6 +41,8 @@ but a diagram is only useful if every box in it points at something real.
 - **Streams progress.** Each phase (access check, tree, README, explanation, graph, save) arrives over Server-Sent Events.
 - **Lets you explore.** Layered architecture view (Mermaid) and an interactive force graph (D3): search, pan/zoom, local
   graph, filtering, blast-radius exploration, and syntax-highlighted source for any node.
+- **Simulates the system design.** The HLD tab turns the repository into a live [Breakscale](https://github.com/workersio/breakscale)
+  (MIT) design: drag parts in, crash or scale them, and find the load where it breaks. Capacities are simulator defaults.
 - **Remembers analyses.** Signed-in users can reopen, rename, annotate and delete analyses. Re-analysing an unchanged
   repository (same git tree SHA) reuses the saved result instead of calling the model again.
 - **Attaches documents.** Upload design notes or diagrams (PDF, PNG, JPG, Markdown, text) to a saved analysis.
@@ -104,7 +106,7 @@ services → Mongoose models, so route handlers hold no query code. External cal
 
 ```bash
 cd server
-npm test        # 46 tests, all passing (run 2026-11-21)
+npm test        # 52 tests, all passing (run 2026-12-10)
 ```
 
 The suite starts a throwaway MongoDB (`mongodb-memory-server`) and a temporary uploads folder. GitHub and Gemini are

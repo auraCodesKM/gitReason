@@ -321,6 +321,9 @@ test("2 + 10. analysis pipeline saves a real document that the owner can list an
   assert.equal(doc.repoFullName, "acme/shop");
   assert.equal(doc.treeSha, "tree-sha-123");
   assert.equal(doc.graph.nodes[1].role, "default", "invalid LLM role normalized before save");
+  // The stub answers every JSON prompt with GRAPH, which is not a valid HLD, so the graph fallback is used.
+  assert.equal(doc.hld.source, "graph");
+  assert.deepEqual(done.data.hld.nodes.map((n) => n.kind), ["client", "service", "service"]);
 
   const list = await api("/api/user/history", { cookie: alice.cookie });
   assert.equal(list.status, 200);
@@ -343,6 +346,7 @@ test("free tier: re-analyzing an unchanged repo reuses the saved analysis (no Ge
   assert.equal(done.data.reused, true);
   assert.equal(done.data.analysisId, aliceAnalysisId);
   assert.equal(done.data.graph.nodes.length, 2);
+  assert.equal(done.data.hld.nodes.length, 3);
   assert.equal(geminiCalls, callsBefore);
   assert.equal(await Analysis.countDocuments(), docsBefore);
 });

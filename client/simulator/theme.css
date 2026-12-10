@@ -1,0 +1,112 @@
+/* GitReason's look for the simulator: same black, green and group colours as
+   the Architecture and Graph tabs (PALETTE in client/src/graph/graphData.js),
+   plus grey for control parts. AI parts (ai-kinds.mjs) are violet.
+   Loaded after the simulator's own styles; the tripled :root outranks its themes. */
+:root:root:root {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #111111;
+  --surface-3: #1a1a1a;
+  --border: #262626;
+  --border-strong: #6b6b6b;
+  --grid-line: #1f2a21;
+  --track: #222222;
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  --line: #3d4a40;
+  --line-2: #5d6e61;
+  --line-3: #7f8a82;
+  --line-4: #a3ada6;
+  --line-5: #c6cec8;
+
+  --text: #f2f2f2;
+  --text-dim: #adadad;
+  --text-faint: #9a9a9a;
+  --text-on-fill: #04140a;
+
+  --accent: #56d364;
+  --accent-hover: #74e080;
+  --accent-press: #43b850;
+  --accent-fg: #04140a;
+  --accent-soft: #10240f;
+  --accent-soft-hover: #183617;
+  --accent-ink: #8ee898;
+  --accent-ring: rgba(86, 211, 100, 0.38);
+
+  --r-btn: 20px;
+  --r-md: 4px;
+  --r-lg: 4px;
+  --shadow-md: none;
+
+  --kind-client-fill: #0f1a10; --kind-client-line: #56d364; --kind-client-stroke: #56d364; --kind-client-ink: #eafbea;
+  --kind-lb-fill: #0f1a10; --kind-lb-line: #56d364; --kind-lb-stroke: #56d364; --kind-lb-ink: #eafbea;
+  --kind-cdn-fill: #0f1a10; --kind-cdn-line: #56d364; --kind-cdn-stroke: #56d364; --kind-cdn-ink: #eafbea;
+  --kind-edgecompute-fill: #0f1a10; --kind-edgecompute-line: #56d364; --kind-edgecompute-stroke: #56d364; --kind-edgecompute-ink: #eafbea;
+  --kind-service-fill: #0b151b; --kind-service-line: #4fa8d8; --kind-service-stroke: #4fa8d8; --kind-service-ink: #dff1fb;
+  --kind-worker-fill: #0b151b; --kind-worker-line: #4fa8d8; --kind-worker-stroke: #4fa8d8; --kind-worker-ink: #dff1fb;
+  --kind-transcoder-fill: #0b151b; --kind-transcoder-line: #4fa8d8; --kind-transcoder-stroke: #4fa8d8; --kind-transcoder-ink: #dff1fb;
+  --kind-lambda-fill: #0b151b; --kind-lambda-line: #4fa8d8; --kind-lambda-stroke: #4fa8d8; --kind-lambda-ink: #dff1fb;
+  --kind-cron-fill: #0b151b; --kind-cron-line: #4fa8d8; --kind-cron-stroke: #4fa8d8; --kind-cron-ink: #dff1fb;
+  --kind-db-fill: #1a140a; --kind-db-line: #e0ab3c; --kind-db-stroke: #e0ab3c; --kind-db-ink: #fbf0d8;
+  --kind-cache-fill: #1a140a; --kind-cache-line: #e0ab3c; --kind-cache-stroke: #e0ab3c; --kind-cache-ink: #fbf0d8;
+  --kind-writebehind-fill: #1a140a; --kind-writebehind-line: #e0ab3c; --kind-writebehind-stroke: #e0ab3c; --kind-writebehind-ink: #fbf0d8;
+  --kind-replica-fill: #1a140a; --kind-replica-line: #e0ab3c; --kind-replica-stroke: #e0ab3c; --kind-replica-ink: #fbf0d8;
+  --kind-shard-fill: #1a140a; --kind-shard-line: #e0ab3c; --kind-shard-stroke: #e0ab3c; --kind-shard-ink: #fbf0d8;
+  --kind-objectstore-fill: #0b1916; --kind-objectstore-line: #2dd4bf; --kind-objectstore-stroke: #2dd4bf; --kind-objectstore-ink: #e0faf5;
+  --kind-searchindex-fill: #0b1916; --kind-searchindex-line: #2dd4bf; --kind-searchindex-stroke: #2dd4bf; --kind-searchindex-ink: #e0faf5;
+  --kind-timeseriesdb-fill: #0b1916; --kind-timeseriesdb-line: #2dd4bf; --kind-timeseriesdb-stroke: #2dd4bf; --kind-timeseriesdb-ink: #e0faf5;
+  --kind-graphdb-fill: #0b1916; --kind-graphdb-line: #2dd4bf; --kind-graphdb-stroke: #2dd4bf; --kind-graphdb-ink: #e0faf5;
+  --kind-vectordb-fill: #0b1916; --kind-vectordb-line: #2dd4bf; --kind-vectordb-stroke: #2dd4bf; --kind-vectordb-ink: #e0faf5;
+  --kind-coldstorage-fill: #0b1916; --kind-coldstorage-line: #2dd4bf; --kind-coldstorage-stroke: #2dd4bf; --kind-coldstorage-ink: #e0faf5;
+  --kind-queue-fill: #1b0f15; --kind-queue-line: #f472b6; --kind-queue-stroke: #f472b6; --kind-queue-ink: #fde3ee;
+  --kind-retryqueue-fill: #1b0f15; --kind-retryqueue-line: #f472b6; --kind-retryqueue-stroke: #f472b6; --kind-retryqueue-ink: #fde3ee;
+  --kind-streambroker-fill: #1b0f15; --kind-streambroker-line: #f472b6; --kind-streambroker-stroke: #f472b6; --kind-streambroker-ink: #fde3ee;
+  --kind-pubsub-fill: #1b0f15; --kind-pubsub-line: #f472b6; --kind-pubsub-stroke: #f472b6; --kind-pubsub-ink: #fde3ee;
+  --kind-websocket-fill: #1b0f15; --kind-websocket-line: #f472b6; --kind-websocket-stroke: #f472b6; --kind-websocket-ink: #fde3ee;
+  --kind-autoscaler-fill: #101418; --kind-autoscaler-line: #94a3b8; --kind-autoscaler-stroke: #94a3b8; --kind-autoscaler-ink: #e6ebf2;
+  --kind-loadshedder-fill: #101418; --kind-loadshedder-line: #94a3b8; --kind-loadshedder-stroke: #94a3b8; --kind-loadshedder-ink: #e6ebf2;
+  --kind-ratelimiter-fill: #101418; --kind-ratelimiter-line: #94a3b8; --kind-ratelimiter-stroke: #94a3b8; --kind-ratelimiter-ink: #e6ebf2;
+  --kind-breaker-fill: #101418; --kind-breaker-line: #94a3b8; --kind-breaker-stroke: #94a3b8; --kind-breaker-ink: #e6ebf2;
+  --kind-bulkhead-fill: #101418; --kind-bulkhead-line: #94a3b8; --kind-bulkhead-stroke: #94a3b8; --kind-bulkhead-ink: #e6ebf2;
+  --kind-region-fill: #101418; --kind-region-line: #94a3b8; --kind-region-stroke: #94a3b8; --kind-region-ink: #e6ebf2;
+  --kind-apigateway-fill: #101418; --kind-apigateway-line: #94a3b8; --kind-apigateway-stroke: #94a3b8; --kind-apigateway-ink: #e6ebf2;
+  --kind-sidecar-fill: #101418; --kind-sidecar-line: #94a3b8; --kind-sidecar-stroke: #94a3b8; --kind-sidecar-ink: #e6ebf2;
+}
+
+body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+/* One flat toolbar instead of three floating cards. */
+.app-bar {
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  pointer-events: auto;
+}
+.app-island { padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* The page around the simulator already carries the name and navigation. */
+.app-brand,
+.app-source-link { display: none; }
+
+/* Dots, not graph paper. The app sets size and position per layer. */
+.cv-grid {
+  background-image: radial-gradient(circle at 1px 1px, #2b3a2e 1px, transparent 1.5px);
+}
+
+[data-kind='agent'],
+[data-kind='llm'],
+[data-kind='embedder'],
+[data-kind='reranker'],
+[data-kind='tool'],
+[data-kind='guardrail'],
+[data-kind='memory'] {
+  --k-fill: #150f1c;
+  --k-line: #a78bfa;
+  --k-stroke: #a78bfa;
+  --k-ink: #f0eafd;
+}

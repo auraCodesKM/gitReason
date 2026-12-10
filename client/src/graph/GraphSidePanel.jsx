@@ -1,6 +1,6 @@
 import { colorFor, connectionCount } from "./graphData";
 
-const ROLE_LABEL = { entry: "Entry point", service: "Service", store: "Data store", default: "Component" };
+const ROLE_LABEL = { entry: "Entry point", service: "Service", store: "Data store", ai: "AI", default: "Component" };
 
 export function GraphSidePanel({
   node, model, mode, blastStats, sourceOpen, fileHtml, fileLoading,

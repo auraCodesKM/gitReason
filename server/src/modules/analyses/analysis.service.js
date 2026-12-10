@@ -9,7 +9,14 @@
 // another user's analysis behaves exactly like one that does not exist (null -> 404).
 import mongoose from "mongoose";
 import { Analysis } from "./analysis.model.js";
+import { cleanHld, hldFromGraph } from "./analysis.hld.js";
 import { uploadService } from "../uploads/upload.service.js";
+
+// Older analyses have no HLD, or one saved under looser rules, so rules are re-applied on read.
+function savedHld(doc) {
+  const { hld } = doc.hld ? cleanHld(doc.hld, new Set(doc.fileTree.map((e) => e.path))) : { hld: null };
+  return hld ? { source: doc.hld.source, ...hld } : hldFromGraph(doc.graph);
+}
 
 // API shape the frontend already uses: string `id`, epoch-milliseconds dates.
 function toAnalysis(doc) {
@@ -26,6 +33,7 @@ function toAnalysis(doc) {
     fileTree: doc.fileTree,
     explanation: doc.explanation ?? null,
     graph: doc.graph,
+    hld: savedHld(doc),
     language: doc.language ?? null,
     createdAt: new Date(doc.createdAt).getTime(),
     updatedAt: new Date(doc.updatedAt).getTime(),
@@ -38,7 +46,7 @@ export const analysisService = {
    * @returns {Promise<string>} the new analysis id
    * @throws mongoose ValidationError if the data breaks a schema rule
    */
-  async create({ userId, repoOwner, repoName, defaultBranch, treeSha, fileTree, explanation, graph, language }) {
+  async create({ userId, repoOwner, repoName, defaultBranch, treeSha, fileTree, explanation, graph, hld, language }) {
     const doc = await Analysis.create({
       user: userId,
       repoOwner,
@@ -49,6 +57,7 @@ export const analysisService = {
       fileTree,
       explanation,
       graph,
+      hld: hld ?? undefined,
       language,
     });
     return doc._id.toString();

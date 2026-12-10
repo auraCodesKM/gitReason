@@ -13,9 +13,9 @@ const MAX_README_CHARS = 4000;
 const MAX_GRAPH_NODES = 40;
 const MAX_GRAPH_ATTEMPTS = 3;
 const MAX_TREE_ENTRIES_IN_PROMPT = 400; // keeps prompts small: faster and cheaper per call
-const NODE_ROLES = ["entry", "service", "store", "default"];
+const NODE_ROLES = ["entry", "service", "store", "ai", "default"];
 
-function treeToText(tree) {
+export function treeToText(tree) {
   const capped = tree.slice(0, MAX_TREE_ENTRIES_IN_PROMPT);
   const lines = capped.map((e) => (e.type === "dir" ? `${e.path}/` : e.path));
   if (tree.length > capped.length) lines.push(`... and ${tree.length - capped.length} more files`);
@@ -33,16 +33,17 @@ const EXPLANATION_SYSTEM =
   "You are a senior software architect. Given a repository's file tree and README, " +
   "write a concise (150-300 word) plain-English explanation of the codebase's architecture: " +
   "what it does, its main components/layers, and how they fit together. " +
+  "If it is an AI system, name its agents, models, tools and vector stores, and say what calls what. " +
   "Describe the shape of the system — do not list every file.";
 
 const GRAPH_SYSTEM = `You are a senior software architect building an interactive architecture diagram. Given a file tree and an architecture explanation, output ONLY valid JSON (no markdown fences, no commentary) matching exactly this shape:
-{"groups": [{"id": string, "label": string}], "nodes": [{"id": string, "label": string, "detail": string, "path": string, "group": string|null, "kind": "file"|"dir", "role": "entry"|"service"|"store"|"default"}], "edges": [{"from": string, "to": string, "label": string}]}
+{"groups": [{"id": string, "label": string}], "nodes": [{"id": string, "label": string, "detail": string, "path": string, "group": string|null, "kind": "file"|"dir", "role": "entry"|"service"|"store"|"ai"|"default"}], "edges": [{"from": string, "to": string, "label": string}]}
 
 Field rules:
 - "path" MUST be an exact path copied from the provided file tree — never invent one.
 - "label" is a short human role name (2-4 words, Title Case), e.g. "Request Router", not the filename.
 - "detail" is a short (3-6 word) description of what it does, e.g. "Validates and dispatches incoming requests".
-- "role": "entry" for entry points/CLI/API handlers users hit first, "store" for caches/databases/persistence/config stores, "service" for core logic/orchestrators, "default" for everything else.
+- "role": "entry" for entry points/CLI/API handlers users hit first, "store" for caches/databases/persistence/config stores, "ai" for LLM calls, agents, prompts, embeddings, rerankers and agent tools, "service" for core logic/orchestrators, "default" for everything else.
 - "edges[].label" is a short verb phrase describing the relationship, e.g. "validates", "queries", "publishes to" — always include one, never empty.
 - Group nodes into 3-6 groups by architectural layer (e.g. "API Layer", "Core Logic", "Data & Caching") — every node needs a "group".
 

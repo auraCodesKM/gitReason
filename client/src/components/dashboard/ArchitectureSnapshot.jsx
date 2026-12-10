@@ -5,7 +5,7 @@ import "./architecture-snapshot.css";
 export function ArchitectureSnapshot({ repoFullName, analysisId, graph }) {
   if (!repoFullName) return null;
 
-  const href = `/analyze?repo=${encodeURIComponent(repoFullName)}&cached=${analysisId}`;
+  const href = `/analyze?repo=${encodeURIComponent(repoFullName)}&cached=${analysisId}&view=architecture`;
   const groups = graph?.groups || [];
   const nodeCount = graph?.nodes?.length ?? 0;
   const edgeCount = graph?.edges?.length ?? 0;

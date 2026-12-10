@@ -20,7 +20,7 @@ const REVEAL_DURATION = 900;
 const REVEAL_STAGGER = 18;
 const REDUCED_MOTION = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const FIT_PADDING = { top: 56, right: 56, bottom: 56, left: 56 };
-const ROLE_LABEL = { entry: "Entry point", service: "Service", store: "Data store", default: "Component" };
+const ROLE_LABEL = { entry: "Entry point", service: "Service", store: "Data store", ai: "AI", default: "Component" };
 
 function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);

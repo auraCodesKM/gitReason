@@ -7,6 +7,7 @@ import { userService } from "../users/user.service.js";
 import { analysisService } from "./analysis.service.js";
 import { filterTree } from "./noise-filter.js";
 import { generateExplanation, generateGraph } from "./analysis.ai.js";
+import { generateHld, hldFromGraph } from "./analysis.hld.js";
 
 const errorCode = (err) => (err.message === "rate_limited" ? "rate_limited" : "error");
 
@@ -39,7 +40,7 @@ export async function handleRepoCheck(req, res) {
  * Server-Sent Events: the browser keeps one response open and receives
  * `phase` events as work progresses, then one `done` (or `error`) event.
  * Steps: check access -> fetch tree -> (reuse a saved analysis if the tree is
- * unchanged) -> README -> Gemini explanation -> Gemini graph -> save if signed in.
+ * unchanged) -> README -> Gemini explanation -> Gemini graph + HLD -> save if signed in.
  * Errors are sent as an `error` event with a short code, never a stack trace.
  */
 export async function handleAnalyzeStream(req, res) {
@@ -108,6 +109,7 @@ export async function handleAnalyzeStream(req, res) {
           tree: saved.fileTree,
           explanation: saved.explanation,
           graph: saved.graph,
+          hld: saved.hld,
           analysisId: saved.id,
           reused: true,
         });
@@ -129,6 +131,10 @@ export async function handleAnalyzeStream(req, res) {
     send("explanation", { text: explanation });
 
     send("phase", { phase: "generating_graph" });
+    // Alongside the graph, so it adds little waiting. Never rejects.
+    const readFile = (path) =>
+      fetchFileContent(parsed.owner, parsed.repo, path, repoResult.repo.defaultBranch, token);
+    const hldPromise = generateHld({ tree: filteredTree, explanation, readFile }, ai);
     let graph;
     try {
       graph = await generateGraph(filteredTree, explanation, ai);
@@ -140,6 +146,8 @@ export async function handleAnalyzeStream(req, res) {
       send("error", { message: "graph_generation_failed" });
       return res.end();
     }
+
+    const hld = (await hldPromise) ?? hldFromGraph(graph);
 
     send("phase", { phase: "saving" });
     let analysisId = null;
@@ -154,6 +162,7 @@ export async function handleAnalyzeStream(req, res) {
           fileTree: filteredTree,
           explanation,
           graph,
+          hld,
           language: repoResult.repo.language,
         });
       } catch (err) {
@@ -168,6 +177,7 @@ export async function handleAnalyzeStream(req, res) {
       tree: filteredTree,
       explanation,
       graph,
+      hld,
       analysisId,
     });
   } catch {

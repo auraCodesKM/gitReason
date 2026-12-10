@@ -31,7 +31,7 @@ function CodebaseRow({ item }) {
         </div>
       </div>
       <div className="codebase-actions">
-        <a href={baseHref} className="codebase-action">Architecture</a>
+        <a href={`${baseHref}&view=architecture`} className="codebase-action">Architecture</a>
         <a href={`${baseHref}&view=graph`} className="codebase-action">Graph</a>
         <a href={`${baseHref}&view=documents`} className="codebase-action">Knowledge</a>
         <a href={baseHref} className="codebase-action codebase-action-primary">Open →</a>

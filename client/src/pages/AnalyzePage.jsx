@@ -3,6 +3,7 @@ import { Agentation } from "agentation";
 import { LogoMark } from "../sections/LogoMark";
 import { ThinkingShimmer } from "../sections/ThinkingShimmer";
 import ArchitectureView from "../architecture/ArchitectureView";
+import HldView from "../hld/HldView";
 import CodebaseGraph from "../graph/CodebaseGraph";
 import { GraphErrorBoundary } from "../graph/GraphErrorBoundary";
 import { useFilePreview } from "../hooks/useFilePreview";
@@ -15,7 +16,7 @@ const PHASES = [
   { key: "fetching_tree", label: "Fetching file tree" },
   { key: "reading_readme", label: "Reading README" },
   { key: "generating_explanation", label: "Understanding architecture" },
-  { key: "generating_graph", label: "Building diagram" },
+  { key: "generating_graph", label: "Building diagram and system design" },
   { key: "saving", label: "Saving" },
 ];
 
@@ -36,11 +37,12 @@ export default function AnalyzePage() {
   const [explanation, setExplanation] = useState("");
   const [tree, setTree] = useState([]);
   const [graph, setGraph] = useState(null);
+  const [hld, setHld] = useState(null);
   const [repo, setRepo] = useState("");
   const [defaultBranch, setDefaultBranch] = useState("main");
   const [view, setView] = useState(() => {
     const v = new URLSearchParams(window.location.search).get("view");
-    return v === "graph" || v === "documents" ? v : "architecture";
+    return ["architecture", "graph", "documents"].includes(v) ? v : "hld";
   });
   // Saved analysis this page shows (null for anonymous runs); documents attach to it.
   const [analysisId, setAnalysisId] = useState(() => new URLSearchParams(window.location.search).get("cached"));
@@ -66,6 +68,7 @@ export default function AnalyzePage() {
           setTree(data.analysis.fileTree);
           setExplanation(data.analysis.explanation || "");
           setGraph(data.analysis.graph);
+          showHld(data.analysis.hld);
           if (data.analysis.defaultBranch) setDefaultBranch(data.analysis.defaultBranch);
           setPhase("done");
         })
@@ -90,6 +93,7 @@ export default function AnalyzePage() {
       setTree(data.tree);
       setExplanation(data.explanation);
       setGraph(data.graph);
+      showHld(data.hld);
       setDefaultBranch(data.defaultBranch);
       setAnalysisId(data.analysisId || null);
       setPhase("done");
@@ -102,6 +106,11 @@ export default function AnalyzePage() {
 
     return () => es.close();
   }, []);
+
+  function showHld(design) {
+    setHld(design || null);
+    if (!design) setView((v) => (v === "hld" ? "architecture" : v));
+  }
 
   const currentPhaseIndex = PHASES.findIndex((p) => p.key === phase);
   const ready = !errorCode && phase === "done";
@@ -117,6 +126,11 @@ export default function AnalyzePage() {
 
         {ready && (
           <nav className="analyze-tabs" aria-label="View">
+            {hld && (
+              <button type="button" className={view === "hld" ? "is-active" : ""} onClick={() => setView("hld")}>
+                HLD
+              </button>
+            )}
             <button type="button" className={view === "architecture" ? "is-active" : ""} onClick={() => setView("architecture")}>
               Architecture
             </button>
@@ -156,6 +170,17 @@ export default function AnalyzePage() {
             ))}
           </ul>
         </div>
+      )}
+
+      {ready && view === "hld" && hld && (
+        <HldView
+          hld={hld}
+          repo={repo}
+          onOpenFile={(path) => {
+            filePreview.openFile(path);
+            setView("architecture");
+          }}
+        />
       )}
 
       {ready && view === "architecture" && (
