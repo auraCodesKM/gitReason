@@ -1,6 +1,7 @@
+// Custom hook: loads a file from the repository and colors its code.
 import { useState } from "react";
 import { codeToHtml } from "shiki";
-import { apiFetch } from "../lib/api";
+import { apiFetch } from "../utils/api";
 
 const EXT_LANG = {
   js: "javascript", jsx: "jsx", ts: "typescript", tsx: "tsx", mjs: "javascript", cjs: "javascript",

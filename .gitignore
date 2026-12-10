@@ -27,3 +27,6 @@ server/data/
 # uploaded documents (bytes live here, metadata in MongoDB)
 server/uploads/
 client/.playwright-cli/
+
+# Vercel CLI
+.vercel/

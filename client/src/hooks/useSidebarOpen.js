@@ -1,3 +1,4 @@
+// Custom hook: sidebar open/closed, remembered in localStorage.
 import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "gr_sidebar_open";

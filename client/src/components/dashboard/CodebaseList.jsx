@@ -1,8 +1,10 @@
+// Dashboard card: the analyzed repositories. CodebaseRow is a child component that gets one repository as a prop.
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { FolderGit } from "lucide-react";
-import { IconBadge } from "./IconBadge";
-import { timeAgo } from "../../lib/time";
-import { toneForKey } from "../../lib/tone";
+import { IconBadge } from "../common/IconBadge";
+import { timeAgo } from "../../utils/time";
+import { toneForKey } from "../../utils/tone";
 import "./codebase-list.css";
 
 const VISIBLE_CAP = 5;
@@ -31,10 +33,10 @@ function CodebaseRow({ item }) {
         </div>
       </div>
       <div className="codebase-actions">
-        <a href={`${baseHref}&view=architecture`} className="codebase-action">Architecture</a>
-        <a href={`${baseHref}&view=graph`} className="codebase-action">Graph</a>
-        <a href={`${baseHref}&view=documents`} className="codebase-action">Knowledge</a>
-        <a href={baseHref} className="codebase-action codebase-action-primary">Open →</a>
+        <Link to={`${baseHref}&view=architecture`} className="codebase-action">Architecture</Link>
+        <Link to={`${baseHref}&view=graph`} className="codebase-action">Graph</Link>
+        <Link to={`${baseHref}&view=documents`} className="codebase-action">Knowledge</Link>
+        <Link to={baseHref} className="codebase-action codebase-action-primary">Open →</Link>
       </div>
     </div>
   );

@@ -2,15 +2,11 @@
 //   npm test        -> throwaway in-memory MongoDB (mongodb-memory-server)
 //   npm run test:atlas -> the real cluster from MONGODB_URI, but ONLY the separate
 //                      "gitreason_test" database; the app's "gitreason" database is never touched.
-// The uploads folder is always a temporary directory.
 // GitHub and Gemini are replaced by a fetch stub; everything else is real:
 // Express, middleware, Multer, Mongoose and MongoDB.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { once } from "node:events";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -56,7 +52,6 @@ before(async () => {
   process.env.GITHUB_CLIENT_SECRET = "test-client-secret";
   process.env.GITHUB_CALLBACK_URL = "http://localhost:4000/api/auth/github/callback";
   process.env.CLIENT_ORIGIN = "http://localhost:5173";
-  process.env.UPLOAD_DIR = await fs.mkdtemp(path.join(os.tmpdir(), "gitreason-test-uploads-"));
 
   // Imported after env is set, because some modules read env at load time.
   ({ createApp } = await import("../../src/app.js"));
@@ -80,7 +75,6 @@ after(async () => {
   if (LIVE) await clearTestDatabase();
   await disconnectMongo();
   await mongod?.stop();
-  await fs.rm(process.env.UPLOAD_DIR, { recursive: true, force: true });
 });
 
 // ---------- helpers ----------
@@ -253,18 +247,23 @@ test("routes: every API route is registered exactly once, with authentication wh
 });
 
 test("OAuth: start redirects to GitHub; callback checks state, creates the user and a session, sets the cookie", async () => {
-  const visit = (p) => realFetch(base + p, { redirect: "manual" });
-  const newState = async () => {
-    const res = await visit("/api/auth/github/start");
+  const visit = (p, cookie) => realFetch(base + p, { redirect: "manual", headers: cookie ? { cookie } : {} });
+  // Starts a sign-in; returns the state in the URL and the cookie that must come back with it.
+  const start = async (query = "") => {
+    const res = await visit(`/api/auth/github/start${query}`);
     assert.equal(res.status, 302);
     const to = new URL(res.headers.get("location"));
     assert.equal(to.origin + to.pathname, "https://github.com/login/oauth/authorize");
     assert.equal(to.searchParams.get("client_id"), "test-client-id");
     assert.equal(to.searchParams.get("redirect_uri"), "http://localhost:4000/api/auth/github/callback");
     assert.equal(to.searchParams.get("scope"), "repo");
-    assert.match(to.searchParams.get("state"), /^[a-f0-9]{48}$/);
-    return to.searchParams.get("state");
+    const state = to.searchParams.get("state");
+    assert.match(state, /^[a-f0-9]{48}$/);
+    const [cookie] = res.headers.getSetCookie();
+    assert.match(cookie, /^gr_oauth=.+; HttpOnly; Path=\/api\/auth; Max-Age=600/);
+    return { state, cookie: cookie.split(";")[0] };
   };
+  const callback = (query, { state, cookie }) => visit(`/api/auth/github/callback?${query}&state=${state}`, cookie);
   const signReason = (res) => new URL(res.headers.get("location")).searchParams.get("reason");
 
   // Forged or unknown state: rejected, nothing created.
@@ -272,18 +271,27 @@ test("OAuth: start redirects to GitHub; callback checks state, creates the user 
   assert.equal(signReason(forged), "state_mismatch");
   assert.equal(forged.headers.get("set-cookie"), null);
 
+  // A real state, but not from the browser that started the sign-in.
+  const { state: stolen } = await start();
+  assert.equal(signReason(await visit(`/api/auth/github/callback?code=good-code&state=${stolen}`)), "state_mismatch");
+  assert.equal(signReason(await callback("code=good-code", { state: stolen, cookie: (await start()).cookie })), "state_mismatch");
+
   // User pressed Cancel on GitHub.
-  assert.equal(signReason(await visit(`/api/auth/github/callback?error=access_denied&state=${await newState()}`)), "cancelled");
+  assert.equal(signReason(await callback("error=access_denied", await start())), "cancelled");
 
   // GitHub refuses the code.
-  assert.equal(signReason(await visit(`/api/auth/github/callback?code=bad-code&state=${await newState()}`)), "token_exchange_failed");
+  assert.equal(signReason(await callback("code=bad-code", await start())), "token_exchange_failed");
+
+  // A repository asked for at the start survives the trip to GitHub.
+  const withRepo = await callback("code=good-code", await start("?repo=acme/shop"));
+  assert.equal(withRepo.headers.get("location"), "http://localhost:5173/?auth=success&repo=acme%2Fshop");
 
   // Success.
-  const state = await newState();
-  const ok = await visit(`/api/auth/github/callback?code=good-code&state=${state}`);
+  const ok = await callback("code=good-code", await start());
   assert.equal(ok.status, 302);
   assert.equal(ok.headers.get("location"), "http://localhost:5173/dashboard?auth=success");
-  const cookie = ok.headers.get("set-cookie");
+  const [cleared, cookie] = ok.headers.getSetCookie();
+  assert.match(cleared, /^gr_oauth=; .*Max-Age=0/, "state is used up");
   assert.match(cookie, /^gr_session=[a-f0-9]{64}; HttpOnly; Path=\/; Max-Age=86400; SameSite=Lax$/);
   const sessionId = cookie.match(/^gr_session=([a-f0-9]{64})/)[1];
 
@@ -296,10 +304,8 @@ test("OAuth: start redirects to GitHub; callback checks state, creates the user 
   const me = await api("/api/auth/session", { cookie: `gr_session=${sessionId}` });
   assert.deepEqual(me.data, { authenticated: true, user: { username: "octo", avatarUrl: "https://avatars.example/octo.png" } });
 
-  // The same state cannot be used twice (replay).
-  assert.equal(signReason(await visit(`/api/auth/github/callback?code=good-code&state=${state}`)), "state_mismatch");
   // Signing in again updates the same user instead of creating a duplicate.
-  await visit(`/api/auth/github/callback?code=good-code&state=${await newState()}`);
+  await callback("code=good-code", await start());
   assert.equal(await mongoose.model("User").countDocuments({ githubId: 4242 }), 1);
 });
 
@@ -414,7 +420,7 @@ test("pagination: page/limit slice the history and reject bad values", async () 
 
 let uploadId;
 
-test("6. permitted upload is stored on disk with metadata in MongoDB", async () => {
+test("6. permitted upload is stored in MongoDB", async () => {
   const content = "# Architecture notes\n\nOrders flow through the API layer.\n";
   const res = await api(`/api/user/history/${aliceAnalysisId}/uploads`, {
     cookie: alice.cookie, method: "POST", form: fileForm(content, "../../etc/notes.md", "Design notes"),
@@ -424,11 +430,11 @@ test("6. permitted upload is stored on disk with metadata in MongoDB", async () 
   assert.equal(res.data.upload.originalName, "notes.md", "directory part stripped");
   assert.equal(res.data.upload.mimeType, "text/markdown");
 
-  const doc = await Upload.findById(uploadId).lean();
+  const doc = await Upload.findById(uploadId).select("+data");
   assert.equal(doc.owner.toString(), alice.user.id);
   assert.equal(doc.analysis.toString(), aliceAnalysisId);
-  assert.match(doc.storedName, /^[a-f0-9]{32}\.md$/);
-  assert.equal(await fs.readFile(path.join(process.env.UPLOAD_DIR, doc.storedName), "utf8"), content);
+  assert.equal(doc.data.toString("utf8"), content);
+  assert.equal((await Upload.findById(uploadId)).data, undefined, "bytes are only loaded when asked for");
 
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
   const pngRes = await api(`/api/user/history/${aliceAnalysisId}/uploads`, { cookie: alice.cookie, method: "POST", form: fileForm(png, "diagram.PNG") });
@@ -442,9 +448,8 @@ test("7. oversized, unsupported, mismatched, empty and missing uploads are rejec
   const url = `/api/user/history/${aliceAnalysisId}/uploads`;
   const post = (form) => api(url, { cookie: alice.cookie, method: "POST", form });
   const before = await Upload.countDocuments();
-  const filesBefore = (await fs.readdir(process.env.UPLOAD_DIR)).length;
 
-  assert.equal((await post(fileForm(Buffer.alloc(5 * 1024 * 1024 + 1, 97), "big.txt"))).status, 413);
+  assert.equal((await post(fileForm(Buffer.alloc(4 * 1024 * 1024 + 1, 97), "big.txt"))).status, 413);
   assert.equal((await post(fileForm("MZ...", "tool.exe"))).status, 415);
   assert.equal((await post(fileForm("<script>alert(1)</script>", "page.html"))).status, 415);
   assert.equal((await post(fileForm("just text, not a pdf", "fake.pdf"))).status, 415, "magic bytes checked");
@@ -457,7 +462,6 @@ test("7. oversized, unsupported, mismatched, empty and missing uploads are rejec
   assert.equal((await post(descTooLong)).status, 400, "schema maxlength on description");
 
   assert.equal(await Upload.countDocuments(), before, "no metadata written");
-  assert.equal((await fs.readdir(process.env.UPLOAD_DIR)).length, filesBefore, "no orphan files written");
 });
 
 test("free tier: an analysis accepts at most 20 documents", async () => {
@@ -486,10 +490,9 @@ test("8. only the owner can download or delete an upload", async () => {
   assert.equal(dl.headers.get("x-content-type-options"), "nosniff");
 });
 
-test("8b. owner deletes an upload; missing files and storage/database failures leave no orphans", async (t) => {
+test("8b. owner deletes an upload; a database failure leaves nothing behind", async (t) => {
   const url = `/api/user/history/${aliceAnalysisId}/uploads`;
   const post = (form) => api(url, { cookie: alice.cookie, method: "POST", form });
-  const filePathOf = async (id) => path.join(process.env.UPLOAD_DIR, (await Upload.findById(id).lean()).storedName);
   const generic = { status: "error", message: "Something went wrong. Try again." };
 
   assert.equal((await api("/api/user/history/not-an-id/uploads", { cookie: alice.cookie, method: "POST", form: fileForm("x", "x.txt") })).status, 400);
@@ -498,38 +501,14 @@ test("8b. owner deletes an upload; missing files and storage/database failures l
   const created = await post(fileForm("temporary", "temp.txt"));
   assert.equal(created.status, 201, created.text);
   const id = created.data.upload.id;
-  const file = await filePathOf(id);
   assert.equal((await api(`/api/user/uploads/${id}`, { cookie: alice.cookie, method: "DELETE" })).status, 204);
   assert.equal(await Upload.exists({ _id: id }), null);
-  await assert.rejects(fs.access(file), "file removed from disk");
   assert.equal((await api(`/api/user/uploads/${id}`, { cookie: alice.cookie })).status, 404);
   assert.ok(!(await api(url, { cookie: alice.cookie })).data.uploads.some((u) => u.id === id), "gone from the list");
 
-  // Bytes lost (e.g. ephemeral disk wiped): download is a clean 404 and delete still removes the metadata.
-  const lost = await post(fileForm("lost", "lost.txt"));
-  await fs.rm(await filePathOf(lost.data.upload.id));
-  assert.equal((await api(`/api/user/uploads/${lost.data.upload.id}`, { cookie: alice.cookie })).status, 404);
-  assert.equal((await api(`/api/user/uploads/${lost.data.upload.id}`, { cookie: alice.cookie, method: "DELETE" })).status, 204);
-  assert.equal(await Upload.exists({ _id: lost.data.upload.id }), null);
-
   const countBefore = await Upload.countDocuments();
-  const filesBefore = (await fs.readdir(process.env.UPLOAD_DIR)).length;
 
-  // Storage failure: the upload folder cannot be created -> 500, no metadata written.
-  const realDir = process.env.UPLOAD_DIR;
-  const blocker = path.join(realDir, "not-a-directory");
-  await fs.writeFile(blocker, "");
-  process.env.UPLOAD_DIR = path.join(blocker, "uploads");
-  try {
-    const res = await post(fileForm("x", "x.txt"));
-    assert.equal(res.status, 500);
-    assert.deepEqual(res.data, generic);
-  } finally {
-    process.env.UPLOAD_DIR = realDir;
-    await fs.rm(blocker);
-  }
-
-  // Database failure after the bytes are written -> 500 and the written file is removed again.
+  // Database failure -> generic 500, nothing saved.
   const create = t.mock.method(Upload, "create", async () => {
     throw new Error("simulated database write failure");
   });
@@ -542,7 +521,6 @@ test("8b. owner deletes an upload; missing files and storage/database failures l
   }
 
   assert.equal(await Upload.countDocuments(), countBefore, "no metadata written");
-  assert.equal((await fs.readdir(process.env.UPLOAD_DIR)).length, filesBefore, "no orphan files written");
 });
 
 test("2 + 14. with MongoDB down: /health says so, requests fail generically, nothing leaks", async () => {
@@ -574,16 +552,12 @@ test("3 + 13. analyses and uploads survive a server + database reconnect", async
 });
 
 test("delete: removing an analysis also removes its uploads (metadata and bytes)", async () => {
-  const storedNames = (await Upload.find({ analysis: aliceAnalysisId }).lean()).map((u) => u.storedName);
-  assert.equal(storedNames.length, 2);
+  assert.equal(await Upload.countDocuments({ analysis: aliceAnalysisId }), 2);
 
   const del = await api(`/api/user/history/${aliceAnalysisId}`, { cookie: alice.cookie, method: "DELETE" });
   assert.equal(del.status, 204);
   assert.equal(await Analysis.exists({ _id: aliceAnalysisId }), null);
   assert.equal(await Upload.countDocuments({ analysis: aliceAnalysisId }), 0);
-  for (const name of storedNames) {
-    await assert.rejects(fs.access(path.join(process.env.UPLOAD_DIR, name)), "file removed from disk");
-  }
   assert.equal((await api(`/api/user/history/${aliceAnalysisId}`, { cookie: alice.cookie, method: "DELETE" })).status, 404);
 });
 

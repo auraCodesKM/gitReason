@@ -1,0 +1,35 @@
+// Settings card: who is signed in.
+import { User, ShieldCheck } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { IconBadge } from "../common/IconBadge";
+
+export function AccountCard() {
+  const { user } = useAuth();
+
+  return (
+    <div className="dashboard-panel">
+      <div className="dashboard-panel-head">
+        <div className="dashboard-panel-head-title">
+          <IconBadge icon={User} tone="accent" />
+          <h2>Account</h2>
+        </div>
+      </div>
+      <div className="settings-account-row">
+        {user.avatarUrl ? (
+          <img className="settings-account-avatar" src={user.avatarUrl} alt="" />
+        ) : (
+          <span className="settings-account-avatar settings-account-avatar-fallback">
+            {user.username[0]?.toUpperCase()}
+          </span>
+        )}
+        <div>
+          <p className="settings-account-name">{user.username}</p>
+          <p className="settings-account-meta">
+            <ShieldCheck size={13} strokeWidth={2} />
+            Connected via GitHub
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

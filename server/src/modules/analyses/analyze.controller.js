@@ -53,7 +53,7 @@ export async function handleAnalyzeStream(req, res) {
 
   // Closing the tab cancels any Gemini request still in flight.
   const abortController = new AbortController();
-  req.on("close", () => abortController.abort());
+  res.on("close", () => abortController.abort());
 
   try {
     const parsed = parseRepoPath(req.query.repo);

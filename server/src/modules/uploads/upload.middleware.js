@@ -8,7 +8,7 @@ import { isUtf8 } from "node:buffer";
 import multer from "multer";
 import { uploadService, MAX_UPLOADS_PER_ANALYSIS } from "./upload.service.js";
 
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB: Vercel rejects requests over 4.5 MB
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const isText = (buf) => !buf.includes(0) && isUtf8(buf); // no NUL bytes and valid UTF-8
@@ -46,8 +46,8 @@ export function detectDocumentType(filename, buffer) {
 class UnsupportedTypeError extends Error {}
 
 const upload = multer({
-  // Memory storage: the bytes are validated before anything touches disk.
-  // Safe because the 5 MB limit bounds memory use per request.
+  // Memory storage: the bytes are validated before anything is saved.
+  // Safe because the 4 MB limit bounds memory use per request.
   storage: multer.memoryStorage(),
   // One file, at most two text fields ("description" and one spare), and small field values.
   limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 2, fieldSize: 1024, parts: 3 },

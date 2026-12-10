@@ -1,6 +1,8 @@
-import { AnalyzeRepoButton } from "../AnalyzeRepoButton";
-import { AccountMenu } from "../AccountMenu";
-import { DrawnUnderline } from "../../sections/DrawnUnderline";
+// Dashboard header: greeting, "Analyze repository" button and account menu.
+import { AnalyzeRepoButton } from "./AnalyzeRepoButton";
+import { AccountMenu } from "./AccountMenu";
+import { DrawnUnderline } from "../common/DrawnUnderline";
+import { useAuth } from "../../context/AuthContext";
 import "./dashboard-header.css";
 
 function greeting() {
@@ -10,7 +12,9 @@ function greeting() {
   return "Good evening";
 }
 
-export function DashboardHeader({ user, hasCodebases, onToggleSidebar, heading, subheading }) {
+export function DashboardHeader({ hasCodebases, onToggleSidebar, heading, subheading }) {
+  const { user } = useAuth();
+
   return (
     <header className="dashboard-main-header">
       <button type="button" className="sidebar-toggle" onClick={onToggleSidebar} aria-label="Toggle sidebar" title="Toggle sidebar">
@@ -39,7 +43,7 @@ export function DashboardHeader({ user, hasCodebases, onToggleSidebar, heading, 
 
       <div className="dashboard-header-actions">
         <AnalyzeRepoButton />
-        <AccountMenu user={user} />
+        <AccountMenu />
       </div>
     </header>
   );

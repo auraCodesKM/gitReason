@@ -5,7 +5,7 @@ import { parseCookies, getSessionCookieId, setSessionCookie, clearSessionCookie 
 
 function fakeResponse() {
   const headers = {};
-  return { headers, setHeader(name, value) { headers[name.toLowerCase()] = value; } };
+  return { headers, append(name, value) { headers[name.toLowerCase()] = value; } };
 }
 
 function withNodeEnv(value, fn) {

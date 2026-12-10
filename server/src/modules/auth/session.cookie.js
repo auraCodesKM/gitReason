@@ -35,15 +35,15 @@ export function getSessionCookieId(req) {
 }
 
 // HttpOnly: page JavaScript cannot read the cookie, so an XSS bug cannot steal it.
-// Production: the frontend and API are on different sites, so the cookie needs
-// SameSite=None, which browsers only accept together with Secure (HTTPS only).
+// Production: SameSite=None also works if the frontend and API are ever on
+// different sites; browsers only accept it together with Secure (HTTPS only).
 // Development (localhost): SameSite=Lax over plain HTTP.
 export function cookieAttributes() {
   return isProduction() ? "; Secure; SameSite=None" : "; SameSite=Lax";
 }
 
 export function setSessionCookie(res, id) {
-  res.setHeader(
+  res.append(
     "Set-Cookie",
     `${SESSION_COOKIE}=${id}; HttpOnly; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${cookieAttributes()}`
   );
@@ -51,5 +51,5 @@ export function setSessionCookie(res, id) {
 
 /** Max-Age=0 tells the browser to delete the cookie immediately. */
 export function clearSessionCookie(res) {
-  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0${cookieAttributes()}`);
+  res.append("Set-Cookie", `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0${cookieAttributes()}`);
 }

@@ -1,7 +1,8 @@
+// Dashboard card: languages used in a repository. The <select> is a controlled component: its value comes from the parent.
 import { PieChart, ChevronDown } from "lucide-react";
-import { IconBadge } from "./IconBadge";
-import { DrawnUnderline } from "../../sections/DrawnUnderline";
-import { colorForLanguage } from "../../lib/languageColors";
+import { IconBadge } from "../common/IconBadge";
+import { DrawnUnderline } from "../common/DrawnUnderline";
+import { colorForLanguage } from "../../utils/languageColors";
 import "./codebase-composition.css";
 
 export function CodebaseComposition({ codebases, selectedRepo, onSelectRepo, languages }) {

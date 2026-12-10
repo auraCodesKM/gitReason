@@ -53,8 +53,3 @@ export function githubOAuth() {
 export const geminiModel = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 // Server-wide Gemini key, used only for anonymous analyses (signed-in users bring their own).
 export const serverGeminiKey = () => process.env.GEMINI_API_KEY || null;
-
-/** Folder for uploaded file bytes. Never publicly served. Default: server/uploads. */
-export function uploadDir() {
-  return path.resolve(process.env.UPLOAD_DIR || path.join(SERVER_ROOT, "uploads"));
-}

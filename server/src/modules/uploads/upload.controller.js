@@ -11,7 +11,7 @@ export async function handleCreateUpload(req, res) {
     description,
     ...req.upload, // buffer, ext, mimeType, originalName - set by receiveDocument after validation
   });
-  // One line per upload so the terminal shows the Multer -> disk -> MongoDB path (no paths or secrets logged).
+  // One line per upload so the terminal shows the Multer -> MongoDB path.
   console.log(`Upload saved: Multer received "${upload.originalName}" (${upload.mimeType}, ${upload.size} B) -> uploads document ${upload.id} for analysis ${upload.analysisId}`);
   res.status(201).json({ upload });
 }
@@ -24,36 +24,25 @@ export async function handleListUploads(req, res) {
 /**
  * GET /api/user/uploads/:uploadId -> the file, as a download.
  * Authorized by the owner-filtered lookup on every request: knowing an upload
- * id (or the random file name) is not enough. The disk path comes from the
- * database record, never from the URL.
+ * id is not enough.
  */
-export async function handleDownloadUpload(req, res, next) {
+export async function handleDownloadUpload(req, res) {
   const upload = await uploadService.findOwned(req.params.uploadId, req.auth.userId);
   if (!upload) return res.status(404).json({ status: "not_found" });
 
-  res.download(
-    upload.filePath,
-    upload.originalName, // Content-Disposition: attachment; filename="<original name>"
-    {
-      headers: {
-        "Content-Type": upload.mimeType,
-        "X-Content-Type-Options": "nosniff", // browser must not guess a different (executable) type
-        "Content-Security-Policy": "default-src 'none'; sandbox", // even if opened, nothing in it can run
-      },
-    },
-    (err) => {
-      if (!err) return;
-      // Record exists but the bytes are gone (e.g. the disk was wiped by a redeploy).
-      if (err.code === "ENOENT" && !res.headersSent) return res.status(404).json({ status: "not_found" });
-      next(err);
-    }
-  );
+  res.attachment(upload.originalName); // Content-Disposition: attachment; filename="<original name>"
+  res.set({
+    "Content-Type": upload.mimeType,
+    "X-Content-Type-Options": "nosniff", // browser must not guess a different (executable) type
+    "Content-Security-Policy": "default-src 'none'; sandbox", // even if opened, nothing in it can run
+  });
+  res.send(upload.data);
 }
 
-/** DELETE /api/user/uploads/:uploadId -> 204 (record and file removed) */
+/** DELETE /api/user/uploads/:uploadId -> 204 */
 export async function handleDeleteUpload(req, res) {
   const deleted = await uploadService.deleteOwned(req.params.uploadId, req.auth.userId);
   if (!deleted) return res.status(404).json({ status: "not_found" });
-  console.log(`Upload deleted: uploads document ${req.params.uploadId} and its stored file removed`);
+  console.log(`Upload deleted: uploads document ${req.params.uploadId} removed`);
   res.status(204).end();
 }

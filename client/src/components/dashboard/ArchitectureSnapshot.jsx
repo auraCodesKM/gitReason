@@ -1,5 +1,7 @@
+// Dashboard card: summary of the newest analysis.
+import { Link } from "react-router-dom";
 import { Network } from "lucide-react";
-import { IconBadge } from "./IconBadge";
+import { IconBadge } from "../common/IconBadge";
 import "./architecture-snapshot.css";
 
 export function ArchitectureSnapshot({ repoFullName, analysisId, graph }) {
@@ -51,7 +53,7 @@ export function ArchitectureSnapshot({ repoFullName, analysisId, graph }) {
             </div>
           </div>
 
-          <a href={href} className="panel-head-action snapshot-link">View full architecture →</a>
+          <Link to={href} className="panel-head-action snapshot-link">View full architecture →</Link>
         </>
       )}
     </div>

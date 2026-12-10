@@ -2,19 +2,19 @@ import mongoose from "mongoose";
 
 const { Schema } = mongoose;
 
-// Collection: uploads. Metadata for a document a user attached to one of their
-// analyses (ADR, design doc, diagram). The file bytes live on disk in
-// UPLOAD_DIR under `storedName`; MongoDB holds only what is needed to list,
-// authorize and serve the file. This keeps Atlas's 512 MB for application data.
+// Collection: uploads. A document a user attached to one of their analyses (ADR,
+// design doc, diagram). The bytes are stored in MongoDB too (4 MB limit, under
+// MongoDB's 16 MB per document): Vercel's servers have no permanent disk.
+// ponytail: fine for a class project; move to file storage (e.g. Vercel Blob)
+// if uploads start filling Atlas Free's 512 MB.
 const uploadSchema = new Schema(
   {
     owner: { type: Schema.Types.ObjectId, ref: "User", required: true }, // who may read/delete it
     analysis: { type: Schema.Types.ObjectId, ref: "Analysis", required: true }, // what it is attached to
     // The name the user's computer gave the file. Display only - it is never used to build a path.
     originalName: { type: String, required: true, maxlength: 255 },
-    // Server-generated name on disk: 32 random hex characters + allowlisted extension.
-    // The regex makes it impossible to store "../" or "/" here, and the unique index rules out collisions.
-    storedName: { type: String, required: true, unique: true, match: /^[a-f0-9]{32}\.(pdf|png|jpg|md|txt)$/ },
+    // The file itself. select:false keeps it out of every query that does not ask for it.
+    data: { type: Buffer, required: true, select: false },
     // Decided by the server from the validated file content, not taken from the browser.
     mimeType: { type: String, required: true, enum: ["application/pdf", "image/png", "image/jpeg", "text/markdown", "text/plain"] },
     size: { type: Number, required: true, min: 1 }, // bytes

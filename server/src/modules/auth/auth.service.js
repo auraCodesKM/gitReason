@@ -1,47 +1,38 @@
-// OAuth `state`: a one-time random value that ties GitHub's callback to a
-// sign-in this server actually started (protects the callback from forged or
-// replayed requests).
+// OAuth `state`: a one-time random value that ties GitHub's callback to the
+// browser that started the sign-in (protects the callback from forged requests).
 //
-// Kept in process memory: a sign-in that spans a server restart fails and must
-// be retried, and the state is not bound to the browser that started it.
-// Both are accepted limitations for this project (see EVALUATION_READINESS.md).
+// It lives in a short-lived HttpOnly cookie, not in server memory, because on
+// Vercel the start and the callback may be handled by different server instances.
+// Another site can make a browser visit our callback, but cannot set this cookie.
 import crypto from "node:crypto";
+import { parseRepoPath } from "../../integrations/github.js";
+import { parseCookies, cookieAttributes } from "./session.cookie.js";
 
-export const STATE_TTL_MS = 10 * 60 * 1000; // a sign-in must finish within 10 minutes
+const STATE_COOKIE = "gr_oauth";
+const STATE_TTL_S = 10 * 60; // a sign-in must finish within 10 minutes
 
-const pendingStates = new Map(); // state -> { repo, createdAt }
-
-function pruneExpired() {
-  const now = Date.now();
-  for (const [state, entry] of pendingStates) {
-    if (now - entry.createdAt > STATE_TTL_MS) pendingStates.delete(state);
-  }
+function stateCookie(value, maxAge) {
+  return `${STATE_COOKIE}=${value}; HttpOnly; Path=/api/auth; Max-Age=${maxAge}${cookieAttributes()}`;
 }
 
 /**
- * Starts a sign-in.
+ * Starts a sign-in: sets the state cookie.
  * @param {string|null} repo repository to return to after sign-in, if any
  * @returns {string} the random state value to send to GitHub
  */
-export function createOAuthState(repo) {
-  pruneExpired();
+export function startOAuth(res, repo) {
   const state = crypto.randomBytes(24).toString("hex");
-  pendingStates.set(state, { repo, createdAt: Date.now() });
+  res.append("Set-Cookie", stateCookie(encodeURIComponent(`${state}:${repo ?? ""}`), STATE_TTL_S));
   return state;
 }
 
-/** @returns {{ repo: string|null, createdAt: number } | null} the pending sign-in, without consuming it */
-export function peekOAuthState(state) {
-  return (state && pendingStates.get(state)) || null;
-}
-
 /**
- * Consumes a state exactly once (single use: a replayed callback finds nothing).
- * @returns {{ repo: string|null, expired: boolean } | null} null if unknown
+ * Checks the state GitHub sent back against this browser's cookie, then clears the cookie.
+ * @returns {{ repo: string|null } | null} null when they do not match (or the cookie expired)
  */
-export function consumeOAuthState(state) {
-  const pending = peekOAuthState(state);
-  if (!pending) return null;
-  pendingStates.delete(state);
-  return { repo: pending.repo, expired: Date.now() - pending.createdAt > STATE_TTL_MS };
+export function finishOAuth(req, res) {
+  const [state, repo] = (parseCookies(req.headers.cookie)[STATE_COOKIE] || "").split(":");
+  if (!state || state !== req.query.state) return null;
+  res.append("Set-Cookie", stateCookie("", 0));
+  return { repo: parseRepoPath(repo)?.fullName ?? null };
 }

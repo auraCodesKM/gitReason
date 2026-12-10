@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "fluid": true,
+  "installCommand": "npm ci --include=dev --prefix client && npm ci --omit=dev --prefix server",
+  "buildCommand": "npm run build --prefix client",
+  "build": { "env": { "NODEJS_HELPERS": "0" } },
+  "outputDirectory": "client/dist",
+  "functions": { "api/index.js": { "maxDuration": 300 } },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/health", "destination": "/api" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

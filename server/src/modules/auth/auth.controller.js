@@ -12,7 +12,7 @@ import { parseRepoPath, fetchRepo, exchangeCodeForToken, fetchGitHubUser } from 
 import { userService } from "../users/user.service.js";
 import { sessionService, getSessionFromRequest } from "./session.service.js";
 import { getSessionCookieId, setSessionCookie, clearSessionCookie, SESSION_TTL_MS } from "./session.cookie.js";
-import { createOAuthState, peekOAuthState, consumeOAuthState } from "./auth.service.js";
+import { startOAuth, finishOAuth } from "./auth.service.js";
 
 // Sends a 500 and returns null when the OAuth App is not configured on this server.
 function requireGithubConfig(res) {
@@ -40,7 +40,7 @@ export function handleAuthStart(req, res) {
   authorizeUrl.searchParams.set("client_id", config.clientId);
   authorizeUrl.searchParams.set("redirect_uri", config.callbackUrl); // from server config, never from the request
   authorizeUrl.searchParams.set("scope", "repo"); // lets signed-in users analyze their private repositories
-  authorizeUrl.searchParams.set("state", createOAuthState(repoFullName));
+  authorizeUrl.searchParams.set("state", startOAuth(res, repoFullName));
   authorizeUrl.searchParams.set("allow_signup", "false");
   res.redirect(authorizeUrl.toString());
 }
@@ -48,20 +48,18 @@ export function handleAuthStart(req, res) {
 /** GET /api/auth/github/callback?code&state - step 3: turn GitHub's answer into a session. */
 export async function handleAuthCallback(req, res) {
   const origin = clientOrigins()[0] || "";
-  const { code, state, error } = req.query;
+  const { code, error } = req.query;
 
   function signError(reason, repo) {
     const repoPart = repo ? `&repo=${encodeURIComponent(repo)}` : "";
     res.redirect(`${origin}/sign?auth=error&reason=${reason}${repoPart}`);
   }
 
+  // Only accept callbacks for a sign-in this browser started, within 10 minutes.
+  const pending = finishOAuth(req, res);
   // The user pressed "Cancel" on GitHub.
-  if (error) return signError("cancelled", peekOAuthState(state)?.repo);
-
-  // Only accept callbacks for sign-ins this server started, once, within 10 minutes.
-  const pending = consumeOAuthState(state);
+  if (error) return signError("cancelled", pending?.repo);
   if (!pending) return signError("state_mismatch");
-  if (pending.expired) return signError("expired", pending.repo);
 
   const config = requireGithubConfig(res);
   if (!config) return;

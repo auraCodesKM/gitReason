@@ -1,6 +1,7 @@
+// Dashboard card: feed of recent analyses.
 import { Clock } from "lucide-react";
-import { IconBadge } from "./IconBadge";
-import { timeAgo } from "../../lib/time";
+import { IconBadge } from "../common/IconBadge";
+import { timeAgo } from "../../utils/time";
 import "./recent-activity.css";
 
 export function RecentActivity({ items }) {

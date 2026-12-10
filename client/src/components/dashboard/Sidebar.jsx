@@ -1,4 +1,6 @@
+// Dashboard sidebar. Uses <Link> to change page and useLocation to highlight the current one.
 import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   LayoutGrid,
   Activity,
@@ -8,8 +10,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { LogoMark } from "../../sections/LogoMark";
-import { DrawnUnderline } from "../../sections/DrawnUnderline";
+import { LogoMark } from "../common/LogoMark";
+import { DrawnUnderline } from "../common/DrawnUnderline";
 import "./sidebar.css";
 
 const SECTIONS = [
@@ -18,9 +20,10 @@ const SECTIONS = [
   { id: "codebases", label: "Codebases", icon: FolderGit },
 ];
 
-export function Sidebar({ open, onClose, onToggle, hasContent, page = "dashboard" }) {
+export function Sidebar({ open, onClose, onToggle, hasContent }) {
   const [active, setActive] = useState("overview");
-  const onDashboard = page === "dashboard";
+  const { pathname } = useLocation(); // the current URL path
+  const onDashboard = pathname === "/dashboard";
 
   useEffect(() => {
     if (!onDashboard || !hasContent) return;
@@ -52,10 +55,10 @@ export function Sidebar({ open, onClose, onToggle, hasContent, page = "dashboard
         <DrawnUnderline className="sidebar-drawn-line" seed={19} strokeWidth="2" />
 
         <div className="sidebar-logo-row">
-          <a href="/" className="sidebar-logo" aria-label="GitReason">
+          <Link to="/" className="sidebar-logo" aria-label="GitReason">
             <LogoMark />
             <span className="sidebar-logo-text">GitReason</span>
-          </a>
+          </Link>
           <button
             type="button"
             className="sidebar-collapse-btn"
@@ -71,18 +74,17 @@ export function Sidebar({ open, onClose, onToggle, hasContent, page = "dashboard
           {SECTIONS.map((s) => {
             const Icon = s.icon;
             const isActive = onDashboard && (hasContent ? active === s.id : s.id === "overview");
-            const href = onDashboard ? `#${s.id}` : `/dashboard#${s.id}`;
             return (
-              <a
+              <Link
                 key={s.id}
-                href={href}
+                to={`/dashboard#${s.id}`}
                 className={`sidebar-nav-item ${isActive ? "is-active" : ""}`}
                 onClick={closeIfMobile}
                 title={s.label}
               >
                 <Icon size={16} strokeWidth={2} />
                 <span className="sidebar-nav-label">{s.label}</span>
-              </a>
+              </Link>
             );
           })}
           <span className="sidebar-nav-item sidebar-nav-item-disabled" title="Insights">
@@ -93,10 +95,10 @@ export function Sidebar({ open, onClose, onToggle, hasContent, page = "dashboard
         </nav>
 
         <div className="sidebar-footer">
-          <a href="/settings" className={`sidebar-nav-item ${page === "settings" ? "is-active" : ""}`} title="Settings">
+          <Link to="/settings" className={`sidebar-nav-item ${pathname === "/settings" ? "is-active" : ""}`} title="Settings">
             <SettingsIcon size={16} strokeWidth={2} />
             <span className="sidebar-nav-label">Settings</span>
-          </a>
+          </Link>
         </div>
       </aside>
     </>

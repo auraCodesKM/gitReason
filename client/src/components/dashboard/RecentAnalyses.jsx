@@ -1,12 +1,16 @@
+// Dashboard card: table of recent analyses. Clicking a row opens it with useNavigate.
+import { useNavigate } from "react-router-dom";
 import { History } from "lucide-react";
-import { IconBadge } from "./IconBadge";
-import { timeAgo } from "../../lib/time";
-import { toneForKey } from "../../lib/tone";
+import { IconBadge } from "../common/IconBadge";
+import { timeAgo } from "../../utils/time";
+import { toneForKey } from "../../utils/tone";
 import "./recent-analyses.css";
 
 export function RecentAnalyses({ items }) {
+  const navigate = useNavigate();
+
   function open(item) {
-    window.location.href = `/analyze?repo=${encodeURIComponent(item.repoFullName)}&cached=${item.id}`;
+    navigate(`/analyze?repo=${encodeURIComponent(item.repoFullName)}&cached=${item.id}`);
   }
 
   return (

@@ -1,6 +1,7 @@
+// Dashboard card: GitHub contribution calendar.
 import { useMemo, useState } from "react";
 import { Activity } from "lucide-react";
-import { IconBadge } from "./IconBadge";
+import { IconBadge } from "../common/IconBadge";
 import "./github-activity.css";
 
 const RANGES = [

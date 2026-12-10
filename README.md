@@ -88,28 +88,27 @@ services → Mongoose models, so route handlers hold no query code. External cal
 - GitHub tokens and users' own Gemini keys are encrypted at rest with AES-256-GCM and never sent to the client or logged.
 - Signed-in users analyse with their own Gemini key (validated before it is saved); anonymous runs use the server key.
 - Owner-only routes return 404 for other users' records, 400 for malformed ids, 401 without a session.
-- Uploads: 5 MB max, 20 per analysis, and the bytes must match the extension (PDF/PNG/JPEG signatures, UTF-8 without NUL
-  bytes for text). Files get random names with mode `0600`, are never served statically, and download as attachments
-  with `nosniff`.
+- Uploads: 4 MB max, 20 per analysis, and the bytes must match the extension (PDF/PNG/JPEG signatures, UTF-8 without NUL
+  bytes for text). Files are never served statically, and download as attachments with `nosniff`.
 
 ## Tech stack
 
 | Layer | Used |
 |---|---|
-| Client | React 18, Vite, Mermaid, D3 (force, zoom, drag), Shiki, `markdown-to-jsx`, Tailwind CSS |
+| Client | React 18, React Router, Vite, Mermaid, D3 (force, zoom, drag), Shiki, `markdown-to-jsx` |
 | Server | Node.js 22, Express, Server-Sent Events, Multer |
 | AI | Gemini API (`generateContent`); model set by `GEMINI_MODEL` |
 | Data | MongoDB (local or Atlas) through Mongoose |
-| Hosting | Vercel (client), Render (server), MongoDB Atlas |
+| Hosting | Vercel (client and server), MongoDB Atlas |
 
 ## Tests
 
 ```bash
 cd server
-npm test        # 52 tests, all passing (run 2026-12-10)
+npm test        # 53 tests, all passing (run 2026-12-10)
 ```
 
-The suite starts a throwaway MongoDB (`mongodb-memory-server`) and a temporary uploads folder. GitHub and Gemini are
+The suite starts a throwaway MongoDB (`mongodb-memory-server`). GitHub and Gemini are
 stubbed; Express, middleware, Multer, Mongoose and MongoDB are real. It covers the graph validator and repair, encryption,
 session cookies, env checks, upload validation and the HTTP API, including ownership checks. `npm run test:atlas` runs
 the same suite against a real cluster, using only a separate `gitreason_test` database.
@@ -168,45 +167,46 @@ record must belong to you.
 | Uploads | `POST`/`GET /api/user/history/:id/uploads` · `GET`/`DELETE /api/user/uploads/:uploadId` (owner) |
 
 MongoDB collections: `users`, `sessions` (TTL on `expiresAt`), `analyses` (graph and file tree embedded), `uploads`
-(metadata only; bytes on disk in `UPLOAD_DIR`). Details: [`server/BACKEND_GUIDE.md`](server/BACKEND_GUIDE.md).
+(files attached to analyses). Details: [`docs/BACKEND_GUIDE.md`](docs/BACKEND_GUIDE.md).
 
 ## Deployment
 
-```text
-Vercel
-  │
-  │ frontend
-  ▼
-React / Vite
-  │
-  │ HTTPS
-  ▼
-Render
-  │
-  │ Node / Express
-  ▼
-MongoDB Atlas
-  │
-  └── persistent application data
-```
+One Vercel project runs everything at one address: the React build as static files, and the Express app as one
+serverless function (`api/index.js`). `vercel.json` sends `/api/*` to the function and every other path to React.
 
-- **Render** (server): root `server`, build `npm install`, start `npm start`. Set the variables from `server/.env.example`
-  with production values (`NODE_ENV=production`, Vercel origin, Render callback URL, `MONGODB_DB=gitreason`).
-- **Vercel** (client): root `client`, framework Vite, output `dist`, `VITE_API_URL=https://<your-render-domain>`. Never put
-  the MongoDB string in any `VITE_*` variable; those are bundled into browser code.
-- **Atlas Free tier** (512 MB): the app stays small by design. It caps a saved analysis at 20,000 tree entries, 200 nodes,
-  1,000 edges and 50 groups, reuses analyses for unchanged trees, never saves anonymous or failed runs, expires sessions
-  with a TTL index, and caps the connection pool at 10.
-- Render's filesystem is ephemeral: attach a persistent disk for `UPLOAD_DIR` if uploads must survive redeploys.
+1. **MongoDB Atlas** → Network Access → allow `0.0.0.0/0` (Vercel has no fixed IP address). Use a strong database password.
+2. **GitHub** → Settings → Developer settings → OAuth Apps → new app for production. Homepage `https://<your-app>.vercel.app`,
+   callback `https://<your-app>.vercel.app/api/auth/github/callback`. Keep the localhost app for development.
+3. **Vercel** → import the repository. Leave **Root Directory** empty. Add these environment variables, then deploy:
+
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `MONGODB_URI` | Atlas connection string |
+| `MONGODB_DB` | `gitreason` |
+| `SESSION_SECRET` | a long random value (command in Quickstart) |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | from the production OAuth App |
+| `GITHUB_CALLBACK_URL` | `https://<your-app>.vercel.app/api/auth/github/callback` |
+| `CLIENT_ORIGIN` | `https://<your-app>.vercel.app` |
+| `GEMINI_API_KEY` | used for visitors who are not signed in |
+
+Do not set `VITE_API_URL`. Check `https://<your-app>.vercel.app/health`: it should say `"status":"ok"`.
+
+Atlas Free is 512 MB. The app caps saved analyses, reuses them for unchanged repositories, and expires sessions.
 
 ## Project structure
 
 ```text
 client/src/
-  pages/          application pages
-  sections/       landing page sections
-  graph/          interactive codebase graph
-  lib/            API client and shared utilities
+  main.jsx        entry point
+  App.jsx         routes
+  pages/          one component per page
+  components/     reusable pieces: common, home, dashboard, settings, analyze
+  context/        the signed-in user (Context API)
+  hooks/          custom hooks
+  utils/          API client and plain helpers
+  styles/         page styles
+api/index.js      Vercel entry point for the server
 server/
   src/server.js   entry: env check → MongoDB → HTTP
   src/app.js      Express app: middleware order + routers
@@ -218,8 +218,9 @@ server/
   test/           unit (pure functions) and integration (API + startup)
 ```
 
-More: [`BACKEND_GUIDE.md`](server/BACKEND_GUIDE.md) · [`MANUAL_TESTING.md`](server/MANUAL_TESTING.md) ·
-[`EVALUATION_READINESS.md`](server/EVALUATION_READINESS.md) · [`VIVA_GUIDE.md`](server/VIVA_GUIDE.md)
+More: [`REACT_GUIDE`](docs/REACT_GUIDE.md) · [`BACKEND_GUIDE`](docs/BACKEND_GUIDE.md) ·
+[`BACKEND_VIVA_GUIDE`](docs/BACKEND_VIVA_GUIDE.md) · [`MANUAL_TESTING`](docs/MANUAL_TESTING.md) ·
+[`EVALUATION_READINESS`](docs/EVALUATION_READINESS.md)
 
 ## Design choices and roadmap
 
