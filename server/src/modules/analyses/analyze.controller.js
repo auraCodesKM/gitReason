@@ -77,6 +77,7 @@ export async function handleAnalyzeStream(req, res) {
     try {
       repoResult = await fetchRepo(parsed.owner, parsed.repo, token);
     } catch (err) {
+      console.error("Analysis failed:", err.message);
       send("error", { message: errorCode(err) });
       return res.end();
     }
@@ -125,6 +126,7 @@ export async function handleAnalyzeStream(req, res) {
     try {
       explanation = await generateExplanation(filteredTree, readme, ai);
     } catch (err) {
+      console.error("Analysis failed:", err.message);
       send("error", { message: errorCode(err) });
       return res.end();
     }
@@ -139,6 +141,7 @@ export async function handleAnalyzeStream(req, res) {
     try {
       graph = await generateGraph(filteredTree, explanation, ai);
     } catch (err) {
+      console.error("Analysis failed:", err.message);
       send("error", { message: errorCode(err) });
       return res.end();
     }

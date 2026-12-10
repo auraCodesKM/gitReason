@@ -25,12 +25,21 @@ export async function llmComplete(prompt, { system, format, signal, apiKey } = {
   if (system) body.systemInstruction = { parts: [{ text: system }] };
   if (format === "json") body.generationConfig = { responseMimeType: "application/json" };
 
-  const res = await fetch(`${GEMINI_API}/models/${geminiModel()}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify(body),
-    signal,
-  });
+  const send = () =>
+    fetch(`${GEMINI_API}/models/${geminiModel()}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(body),
+      signal,
+    });
+
+  // Gemini sometimes answers 5xx ("overloaded") for a moment: try up to twice more.
+  let res = await send();
+  for (let retry = 1; retry <= 2 && res.status >= 500 && !signal?.aborted; retry++) {
+    console.warn(`Gemini answered ${res.status}; retry ${retry}`);
+    await new Promise((resolve) => setTimeout(resolve, retry * 1000));
+    res = await send();
+  }
 
   if (!res.ok) {
     if (res.status === 429) throw new Error("rate_limited");
