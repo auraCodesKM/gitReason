@@ -24,6 +24,8 @@ GitReason reads a repository's file tree and README, asks Gemini for an architec
 the graph against the actual file paths, and renders it as an explorable map with source previews. Live at
 [git-reason.vercel.app](https://git-reason.vercel.app).
 
+▶ [Watch the 44-second demo](https://git-reason.vercel.app/demo.mp4)
+
 ## The problem
 
 Opening an unfamiliar repository means hours of clicking through folders to build a mental model. LLM summaries help,
